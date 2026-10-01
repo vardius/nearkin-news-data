@@ -1,0 +1,64 @@
+# Collects the news every hour and publishes the file Nearkin News reads:
+# https://vardius.github.io/nearkin-news-data/news.json (headlines, links and places, never
+# article text).
+#
+# This repository is public, so its Actions minutes are free; the app's own repository only
+# deploys its website. When too few feeds answer, the collector exits with an error, nothing is
+# deployed, and the last file stays up; the app shows how old its news is.
+name: Collect
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a run that is already deploying is let finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: aggregator
+    steps:
+      - uses: actions/checkout@v4
+
+      # The collector uses the standard library only, so go.mod is all there is to key a cache on.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: aggregator/go.mod
+          cache-dependency-path: aggregator/go.mod
+
+      - name: Test
+        run: go vet ./... && go test ./...
+
+      - name: Collect the news
+        run: go run ./cmd/aggregate -out ../_site/news.json
+
+      - name: A page for anyone who opens the address
+        run: >-
+          echo '<!doctype html><meta charset="utf-8"><title>Nearkin News data</title>
+          <p>The news file of <a href="https://vardius.github.io/nearkin-news/">Nearkin News</a>,
+          renewed every hour: <a href="news.json">news.json</a>.' > ../_site/index.html
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

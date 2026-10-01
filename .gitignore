@@ -1,0 +1,12 @@
+.DS_Store
+
+# What the collector writes (news.json) and the city list (places.json); published, never committed
+_site/
+aggregator/news.json
+aggregator/places.json
+
+# GeoNames downloads and the country names the gazetteer is built from; not committed
+aggregator/cities15000.txt
+aggregator/countryInfo.txt
+aggregator/alternatenames/
+aggregator/country-names.json
